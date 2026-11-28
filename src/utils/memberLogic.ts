@@ -1,0 +1,320 @@
+import {
+  Department,
+  MemberApplication,
+  MemberPrivatePii,
+  MemberPublic,
+} from '../types/organization';
+
+const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+export function toBengaliDigits(value: number | string): string {
+  return String(value).replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)] ?? d);
+}
+
+export function generateSafeId(prefix: string): string {
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'doc';
+  const rand = Math.random().toString(36).slice(2, 10);
+  const ts = Date.now().toString(36);
+  return `${cleanPrefix}_${ts}_${rand}`;
+}
+
+export function isValidSafeId(id: string): boolean {
+  return typeof id === 'string' && id.length >= 1 && id.length <= 128 && /^[a-zA-Z0-9_-]+$/.test(id);
+}
+
+export function isSafeHttpUrl(url: string | undefined | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizePhoneForTel(phone: string): string {
+  return phone.replace(/[^\d+]/g, '');
+}
+
+export function normalizeWhatsappLink(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('01') && digits.length === 11) {
+    return `https://wa.me/88${digits}`;
+  }
+  return `https://wa.me/${digits}`;
+}
+
+export type MemberSortOption = 'sortOrder' | 'nameAsc' | 'joinedDesc';
+
+export interface MemberFilterOptions {
+  searchQuery: string;
+  departmentId: string;
+  designation: string;
+  bloodGroup: string;
+  sortBy: MemberSortOption;
+}
+
+export function filterAndSortMembers(
+  members: MemberPublic[],
+  options: MemberFilterOptions
+): MemberPublic[] {
+  const query = options.searchQuery.trim().toLowerCase();
+
+  const filtered = members.filter((member) => {
+    if (!member.isActive) return false;
+    if (options.departmentId && options.departmentId !== 'all' && member.departmentId !== options.departmentId) {
+      return false;
+    }
+    if (options.designation && options.designation !== 'all' && member.designation !== options.designation) {
+      return false;
+    }
+    if (options.bloodGroup && options.bloodGroup !== 'all' && member.bloodGroup !== options.bloodGroup) {
+      return false;
+    }
+    if (query) {
+      const haystack = [
+        member.fullName,
+        member.designation,
+        member.departmentName,
+        member.responsibility,
+        member.bloodGroup,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+
+  return [...filtered].sort((a, b) => {
+    if (options.sortBy === 'nameAsc') {
+      return a.fullName.localeCompare(b.fullName, 'bn');
+    }
+    if (options.sortBy === 'joinedDesc') {
+      const da = a.joinedDate || '';
+      const db = b.joinedDate || '';
+      if (da !== db) return db.localeCompare(da);
+      return a.sortOrder - b.sortOrder;
+    }
+    if (a.sortOrder !== b.sortOrder) {
+      return a.sortOrder - b.sortOrder;
+    }
+    return a.fullName.localeCompare(b.fullName, 'bn');
+  });
+}
+
+export function extractUniqueDesignations(members: MemberPublic[]): string[] {
+  const set = new Set<string>();
+  for (const m of members) {
+    if (m.isActive && m.designation.trim()) {
+      set.add(m.designation.trim());
+    }
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'bn'));
+}
+
+export function extractAvailableBloodGroups(members: MemberPublic[]): string[] {
+  const set = new Set<string>();
+  for (const m of members) {
+    if (m.isActive && m.bloodGroup && m.bloodGroup.trim()) {
+      set.add(m.bloodGroup.trim());
+    }
+  }
+  return Array.from(set).sort();
+}
+
+export function groupMembersByDepartment(
+  members: MemberPublic[],
+  departments: Department[]
+): Array<{ department: Department; members: MemberPublic[] }> {
+  const sortedDepts = [...departments].sort((a, b) => a.sortOrder - b.sortOrder);
+  const groups: Array<{ department: Department; members: MemberPublic[] }> = [];
+  const usedIds = new Set<string>();
+
+  for (const dept of sortedDepts) {
+    const deptMembers = members.filter((m) => m.departmentId === dept.id);
+    if (deptMembers.length > 0) {
+      groups.push({ department: dept, members: deptMembers });
+      deptMembers.forEach((m) => usedIds.add(m.id));
+    }
+  }
+
+  const remaining = members.filter((m) => !usedIds.has(m.id));
+  if (remaining.length > 0) {
+    groups.push({
+      department: {
+        id: 'other',
+        name: 'অন্যান্য বিভাগ',
+        description: '',
+        sortOrder: 999,
+        isActive: true,
+      },
+      members: remaining,
+    });
+  }
+
+  return groups;
+}
+
+export interface MemberEditorInput {
+  fullName: string;
+  designation: string;
+  departmentId: string;
+  departmentName: string;
+  responsibility: string;
+  bio: string;
+  bloodGroup: string;
+  photoUrl: string;
+  joinedDate: string;
+  sortOrder: number;
+  isActive: boolean;
+  showPhone: boolean;
+  showAddress: boolean;
+  phone: string;
+  address: string;
+  dateOfBirth: string;
+  education: string;
+  profession: string;
+  notes: string;
+}
+
+export function clampString(val: string | undefined | null, maxLen: number): string {
+  return (val ?? '').trim().slice(0, maxLen);
+}
+
+export function buildMemberPrivacyPayloads(input: MemberEditorInput): {
+  publicFields: Omit<MemberPublic, 'id' | 'createdAt' | 'updatedAt'>;
+  privateFields: Omit<MemberPrivatePii, 'updatedAt'>;
+} {
+  const cleanPhone = clampString(input.phone, 60);
+  const cleanAddress = clampString(input.address, 300);
+
+  return {
+    publicFields: {
+      fullName: clampString(input.fullName, 150),
+      designation: clampString(input.designation, 150),
+      departmentId: clampString(input.departmentId, 128),
+      departmentName: clampString(input.departmentName, 150),
+      responsibility: clampString(input.responsibility, 500),
+      bio: clampString(input.bio, 1500),
+      bloodGroup: clampString(input.bloodGroup, 20),
+      photoUrl: (input.photoUrl ?? '').trim().slice(0, 150000),
+      joinedDate: clampString(input.joinedDate, 40),
+      sortOrder: Number.isFinite(input.sortOrder) ? Number(input.sortOrder) : 100,
+      isActive: Boolean(input.isActive),
+      showPhone: Boolean(input.showPhone),
+      showAddress: Boolean(input.showAddress),
+      publicPhone: input.showPhone ? cleanPhone : '',
+      publicAddress: input.showAddress ? cleanAddress : '',
+    },
+    privateFields: {
+      phone: cleanPhone,
+      address: clampString(input.address, 400),
+      dateOfBirth: clampString(input.dateOfBirth, 40),
+      education: clampString(input.education, 200),
+      profession: clampString(input.profession, 200),
+      notes: clampString(input.notes, 1000),
+    },
+  };
+}
+
+export interface ApplicationFormInput {
+  fullName: string;
+  dateOfBirth: string;
+  phone: string;
+  address: string;
+  education: string;
+  profession: string;
+  bloodGroup: string;
+  photoUrl: string;
+  statement: string;
+  consentAccepted: boolean;
+}
+
+export function validateApplicationForm(input: ApplicationFormInput): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!input.fullName.trim()) {
+    errors.fullName = 'আবেদনকারীর পূর্ণ নাম লিখুন।';
+  } else if (input.fullName.trim().length > 150) {
+    errors.fullName = 'নাম সর্বোচ্চ ১৫০ অক্ষরের মধ্যে হতে হবে।';
+  }
+
+  const digits = input.phone.replace(/[^\d+]/g, '');
+  if (!digits || digits.length < 6 || digits.length > 20) {
+    errors.phone = 'সঠিক মোবাইল নম্বর প্রদান করুন।';
+  }
+
+  if (!input.address.trim() || input.address.trim().length < 2) {
+    errors.address = 'পূর্ণ ঠিকানা লিখুন।';
+  }
+
+  if (!input.statement.trim()) {
+    errors.statement = 'সদস্য হওয়ার আগ্রহ ও সংক্ষিপ্ত পরিচিতি লিখুন।';
+  } else if (input.statement.trim().length > 2000) {
+    errors.statement = 'পরিচিতি সর্বোচ্চ ২০০০ অক্ষরের মধ্যে হতে হবে।';
+  }
+
+  if (!input.consentAccepted) {
+    errors.consentAccepted = 'সংগঠনের আদর্শ ও নীতিমালায় সম্মতি প্রদান আবশ্যক।';
+  }
+
+  return errors;
+}
+
+export interface ContactFormInput {
+  name: string;
+  phone: string;
+  subject: string;
+  message: string;
+}
+
+export function validateContactForm(input: ContactFormInput): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!input.name.trim()) {
+    errors.name = 'আপনার নাম লিখুন।';
+  }
+  const digits = input.phone.replace(/[^\d+]/g, '');
+  if (!digits || digits.length < 6) {
+    errors.phone = 'সঠিক মোবাইল নম্বর লিখুন।';
+  }
+  if (!input.subject.trim()) {
+    errors.subject = 'বার্তার বিষয় লিখুন।';
+  }
+  if (!input.message.trim()) {
+    errors.message = 'বার্তার বিবরণ লিখুন।';
+  }
+  return errors;
+}
+
+export function applicationToMemberInput(
+  app: MemberApplication,
+  department: Department,
+  designation: string,
+  sortOrder: number
+): MemberEditorInput {
+  return {
+    fullName: app.fullName,
+    designation: designation || 'সদস্য',
+    departmentId: department.id,
+    departmentName: department.name,
+    responsibility: '',
+    bio: app.statement,
+    bloodGroup: app.bloodGroup || '',
+    photoUrl: app.photoUrl || '',
+    joinedDate: new Date().toISOString().slice(0, 10),
+    sortOrder,
+    isActive: true,
+    showPhone: true,
+    showAddress: true,
+    phone: app.phone,
+    address: app.address,
+    dateOfBirth: app.dateOfBirth || '',
+    education: app.education || '',
+    profession: app.profession || '',
+    notes: app.adminNote || '',
+  };
+}

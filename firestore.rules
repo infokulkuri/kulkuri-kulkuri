@@ -1,0 +1,437 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'info.kulkuri@gmail.com';
+    }
+
+    function isAdminRecordPresent() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isBootstrappedSuperAdmin() || isAdminRecordPresent();
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (
+        isAdminRecordPresent() &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin'
+      );
+    }
+
+    function canManageMembers() {
+      return isBootstrappedSuperAdmin() || (
+        isAdminRecordPresent() &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.canManageMembers == true
+      );
+    }
+
+    function canReviewApplications() {
+      return isBootstrappedSuperAdmin() || (
+        isAdminRecordPresent() &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.canReviewApplications == true
+      );
+    }
+
+    function canEditContent() {
+      return isBootstrappedSuperAdmin() || (
+        isAdminRecordPresent() &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.canEditContent == true
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSiteContent(data) {
+      return data.keys().hasAll([
+          'orgName', 'heroTitle', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orgName', 'orgLocationTag', 'orgTagline', 'logoUrl',
+          'topAddress', 'topPhone', 'topExtraInfo',
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroImageUrl', 'donationUrl',
+          'aboutIntroTitle', 'aboutIntroText', 'aboutBackgroundTitle', 'aboutBackgroundText', 'aboutImageUrl',
+          'missionTitle', 'missionText', 'visionTitle', 'visionText',
+          'programsTitle', 'programs', 'highlights',
+          'contactAddress', 'contactPhone', 'contactEmail', 'contactWhatsapp', 'contactStatement',
+          'footerAbout', 'footerCopyright', 'facebookUrl', 'youtubeUrl',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.orgName is string && data.orgName.size() >= 1 && data.orgName.size() <= 200 &&
+        (!('orgLocationTag' in data) || (data.orgLocationTag is string && data.orgLocationTag.size() <= 100)) &&
+        (!('orgTagline' in data) || (data.orgTagline is string && data.orgTagline.size() <= 300)) &&
+        (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 150000)) &&
+        (!('topAddress' in data) || (data.topAddress is string && data.topAddress.size() <= 300)) &&
+        (!('topPhone' in data) || (data.topPhone is string && data.topPhone.size() <= 60)) &&
+        (!('topExtraInfo' in data) || (data.topExtraInfo is string && data.topExtraInfo.size() <= 200)) &&
+        (!('heroKicker' in data) || (data.heroKicker is string && data.heroKicker.size() <= 200)) &&
+        data.heroTitle is string && data.heroTitle.size() >= 1 && data.heroTitle.size() <= 400 &&
+        (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 1000)) &&
+        (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 150000)) &&
+        (!('donationUrl' in data) || (data.donationUrl is string && data.donationUrl.size() <= 500)) &&
+        (!('aboutIntroTitle' in data) || (data.aboutIntroTitle is string && data.aboutIntroTitle.size() <= 200)) &&
+        (!('aboutIntroText' in data) || (data.aboutIntroText is string && data.aboutIntroText.size() <= 5000)) &&
+        (!('aboutBackgroundTitle' in data) || (data.aboutBackgroundTitle is string && data.aboutBackgroundTitle.size() <= 200)) &&
+        (!('aboutBackgroundText' in data) || (data.aboutBackgroundText is string && data.aboutBackgroundText.size() <= 5000)) &&
+        (!('aboutImageUrl' in data) || (data.aboutImageUrl is string && data.aboutImageUrl.size() <= 150000)) &&
+        (!('missionTitle' in data) || (data.missionTitle is string && data.missionTitle.size() <= 150)) &&
+        (!('missionText' in data) || (data.missionText is string && data.missionText.size() <= 1000)) &&
+        (!('visionTitle' in data) || (data.visionTitle is string && data.visionTitle.size() <= 150)) &&
+        (!('visionText' in data) || (data.visionText is string && data.visionText.size() <= 1000)) &&
+        (!('programsTitle' in data) || (data.programsTitle is string && data.programsTitle.size() <= 200)) &&
+        (!('programs' in data) || (data.programs is list && data.programs.size() <= 20 && (data.programs.size() == 0 || data.programs[0] is string))) &&
+        (!('highlights' in data) || (data.highlights is list && data.highlights.size() <= 20 && (data.highlights.size() == 0 || data.highlights[0] is map))) &&
+        (!('contactAddress' in data) || (data.contactAddress is string && data.contactAddress.size() <= 300)) &&
+        (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 60)) &&
+        (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 150)) &&
+        (!('contactWhatsapp' in data) || (data.contactWhatsapp is string && data.contactWhatsapp.size() <= 60)) &&
+        (!('contactStatement' in data) || (data.contactStatement is string && data.contactStatement.size() <= 1000)) &&
+        (!('footerAbout' in data) || (data.footerAbout is string && data.footerAbout.size() <= 1000)) &&
+        (!('footerCopyright' in data) || (data.footerCopyright is string && data.footerCopyright.size() <= 300)) &&
+        (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 500)) &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 500)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['name', 'sortOrder', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'description', 'sortOrder', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        data.sortOrder is number &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMemberPublic(data) {
+      return data.keys().hasAll([
+          'fullName', 'designation', 'departmentId', 'departmentName',
+          'sortOrder', 'isActive', 'showPhone', 'showAddress', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'designation', 'departmentId', 'departmentName',
+          'responsibility', 'bio', 'bloodGroup', 'photoUrl', 'joinedDate',
+          'sortOrder', 'isActive', 'showPhone', 'showAddress',
+          'publicPhone', 'publicAddress', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 150 &&
+        data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 150 &&
+        isValidId(data.departmentId) &&
+        data.departmentName is string && data.departmentName.size() >= 1 && data.departmentName.size() <= 150 &&
+        (!('responsibility' in data) || (data.responsibility is string && data.responsibility.size() <= 500)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 1500)) &&
+        (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 20)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 150000)) &&
+        (!('joinedDate' in data) || (data.joinedDate is string && data.joinedDate.size() <= 40)) &&
+        data.sortOrder is number &&
+        data.isActive is bool &&
+        data.showPhone is bool &&
+        data.showAddress is bool &&
+        (!('publicPhone' in data) || (data.publicPhone is string && data.publicPhone.size() <= 60)) &&
+        (!('publicAddress' in data) || (data.publicAddress is string && data.publicAddress.size() <= 300)) &&
+        (data.showPhone == true || !('publicPhone' in data) || data.publicPhone == '') &&
+        (data.showAddress == true || !('publicAddress' in data) || data.publicAddress == '') &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMemberPrivatePii(data) {
+      return data.keys().hasAll(['phone', 'address', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'phone', 'address', 'fatherName', 'motherName',
+          'dateOfBirth', 'education', 'profession', 'notes', 'updatedAt'
+        ]) &&
+        data.phone is string && data.phone.size() <= 60 &&
+        data.address is string && data.address.size() <= 400 &&
+        (!('fatherName' in data) || (data.fatherName is string && data.fatherName.size() <= 150)) &&
+        (!('motherName' in data) || (data.motherName is string && data.motherName.size() <= 150)) &&
+        (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 40)) &&
+        (!('education' in data) || (data.education is string && data.education.size() <= 200)) &&
+        (!('profession' in data) || (data.profession is string && data.profession.size() <= 200)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'fullName', 'phone', 'address',
+          'statement', 'consentAccepted', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'fatherName', 'motherName', 'dateOfBirth',
+          'phone', 'address', 'education', 'profession', 'bloodGroup',
+          'photoUrl', 'statement', 'consentAccepted', 'status',
+          'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 150 &&
+        (!('fatherName' in data) || (data.fatherName is string && data.fatherName.size() <= 150)) &&
+        (!('motherName' in data) || (data.motherName is string && data.motherName.size() <= 150)) &&
+        (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 40)) &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
+        data.address is string && data.address.size() >= 2 && data.address.size() <= 400 &&
+        (!('education' in data) || (data.education is string && data.education.size() <= 200)) &&
+        (!('profession' in data) || (data.profession is string && data.profession.size() <= 200)) &&
+        (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 20)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 150000)) &&
+        data.statement is string && data.statement.size() >= 1 && data.statement.size() <= 2000 &&
+        data.consentAccepted == true &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'phone', 'subject', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'phone', 'subject', 'message', 'status', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 3000 &&
+        data.status in ['unread', 'read', 'replied'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll([
+          'email', 'role', 'canManageMembers', 'canReviewApplications',
+          'canEditContent', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'email', 'displayName', 'role', 'canManageMembers',
+          'canReviewApplications', 'canEditContent', 'addedBy', 'inviteId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 150)) &&
+        data.role in ['super_admin', 'editor'] &&
+        data.canManageMembers is bool &&
+        data.canReviewApplications is bool &&
+        data.canEditContent is bool &&
+        (!('addedBy' in data) || (data.addedBy is string && data.addedBy.size() <= 128)) &&
+        (!('inviteId' in data) || isValidId(data.inviteId)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll([
+          'email', 'role', 'canManageMembers', 'canReviewApplications',
+          'canEditContent', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'email', 'displayName', 'role', 'canManageMembers',
+          'canReviewApplications', 'canEditContent', 'addedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 150)) &&
+        data.role in ['super_admin', 'editor'] &&
+        data.canManageMembers is bool &&
+        data.canReviewApplications is bool &&
+        data.canEditContent is bool &&
+        (!('addedBy' in data) || (data.addedBy is string && data.addedBy.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetType', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.actorUid == request.auth.uid &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 200 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 80 &&
+        (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+        data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection validation check
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Singleton site content & CMS settings
+    match /site_content/{docId} {
+      allow get: if isValidId(docId);
+      allow create: if isVerifiedUser() && isValidId(docId) && isValidSiteContent(incoming()) && canEditContent();
+      allow update: if isVerifiedUser() && isValidId(docId) && isValidSiteContent(incoming()) && canEditContent() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'orgName', 'orgLocationTag', 'orgTagline', 'logoUrl',
+          'topAddress', 'topPhone', 'topExtraInfo',
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroImageUrl', 'donationUrl',
+          'aboutIntroTitle', 'aboutIntroText', 'aboutBackgroundTitle', 'aboutBackgroundText', 'aboutImageUrl',
+          'missionTitle', 'missionText', 'visionTitle', 'visionText',
+          'programsTitle', 'programs', 'highlights',
+          'contactAddress', 'contactPhone', 'contactEmail', 'contactWhatsapp', 'contactStatement',
+          'footerAbout', 'footerCopyright', 'facebookUrl', 'youtubeUrl',
+          'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // Member departments / councils (no PII)
+    match /departments/{deptId} {
+      allow get: if isValidId(deptId);
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(deptId) && isValidDepartment(incoming()) &&
+        incoming().createdAt == request.time && canManageMembers();
+      allow update: if isVerifiedUser() && isValidId(deptId) && isValidDepartment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'sortOrder', 'isActive', 'updatedAt']) &&
+        canManageMembers();
+      allow delete: if isVerifiedUser() && isValidId(deptId) && canManageMembers();
+    }
+
+    // Public member profiles (privacy-filtered) + admin-only private PII subcollection
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isVerifiedUser() && isValidId(memberId) && isValidMemberPublic(incoming()) &&
+        incoming().createdAt == request.time &&
+        canManageMembers() &&
+        exists(/databases/$(database)/documents/departments/$(incoming().departmentId));
+      allow update: if isVerifiedUser() && isValidId(memberId) && isValidMemberPublic(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'designation', 'departmentId', 'departmentName',
+          'responsibility', 'bio', 'bloodGroup', 'photoUrl', 'joinedDate',
+          'sortOrder', 'isActive', 'showPhone', 'showAddress',
+          'publicPhone', 'publicAddress', 'updatedAt'
+        ]) &&
+        canManageMembers() &&
+        exists(/databases/$(database)/documents/departments/$(incoming().departmentId));
+      allow delete: if isVerifiedUser() && isValidId(memberId) && canManageMembers();
+
+      match /private/{detailId} {
+        allow get: if isValidId(memberId) && isValidId(detailId) && isAdmin();
+        allow create, update: if isVerifiedUser() && isValidId(memberId) && isValidId(detailId) &&
+          isValidMemberPrivatePii(incoming()) && canManageMembers();
+        allow delete: if isVerifiedUser() && isValidId(memberId) && isValidId(detailId) && canManageMembers();
+      }
+    }
+
+    // Online membership applications (public create as pending; admin-only read/review/delete)
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(applicationId) &&
+        isValidApplication(incoming()) &&
+        incoming().status == 'pending' &&
+        !('adminNote' in incoming()) &&
+        !('reviewedBy' in incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(applicationId) && isValidApplication(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'fatherName', 'motherName', 'dateOfBirth',
+          'phone', 'address', 'education', 'profession', 'bloodGroup',
+          'photoUrl', 'statement', 'status', 'adminNote', 'reviewedBy', 'updatedAt'
+        ]) &&
+        canReviewApplications();
+      allow delete: if isVerifiedUser() && isValidId(applicationId) && canReviewApplications();
+    }
+
+    // Public contact form inquiries (public create; admin-only read/update/delete)
+    match /contact_messages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().status == 'unread' &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(messageId) && isValidContactMessage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(messageId) && isSuperAdmin();
+    }
+
+    // Admin invites created by super_admin and claimable by matching verified email
+    match /admin_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        (isVerifiedUser() && existing().email == request.auth.token.email) || isSuperAdmin()
+      );
+      allow list: if (isVerifiedUser() && resource.data.email == request.auth.token.email) || isSuperAdmin();
+      allow create: if isVerifiedUser() && isValidId(inviteId) && isValidAdminInvite(incoming()) &&
+        incoming().createdAt == request.time && isSuperAdmin();
+      allow update: if isVerifiedUser() && isValidId(inviteId) && isValidAdminInvite(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'role', 'canManageMembers',
+          'canReviewApplications', 'canEditContent', 'addedBy', 'updatedAt'
+        ]) &&
+        isSuperAdmin();
+      allow delete: if isVerifiedUser() && isValidId(inviteId) && (
+        (existing().email == request.auth.token.email) || isSuperAdmin()
+      );
+    }
+
+    // Admin RBAC records (self-read or super_admin; super_admin write OR verified invite self-claim)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isVerifiedUser() && (request.auth.uid == adminUid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isVerifiedUser() && isValidId(adminUid) && isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time && (
+          isSuperAdmin() || (
+            request.auth.uid == adminUid &&
+            'inviteId' in incoming() &&
+            incoming().email == request.auth.token.email &&
+            exists(/databases/$(database)/documents/admin_invites/$(incoming().inviteId)) &&
+            get(/databases/$(database)/documents/admin_invites/$(incoming().inviteId)).data.email == request.auth.token.email &&
+            incoming().role == get(/databases/$(database)/documents/admin_invites/$(incoming().inviteId)).data.role &&
+            incoming().canManageMembers == get(/databases/$(database)/documents/admin_invites/$(incoming().inviteId)).data.canManageMembers &&
+            incoming().canReviewApplications == get(/databases/$(database)/documents/admin_invites/$(incoming().inviteId)).data.canReviewApplications &&
+            incoming().canEditContent == get(/databases/$(database)/documents/admin_invites/$(incoming().inviteId)).data.canEditContent
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(adminUid) && isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'role', 'canManageMembers',
+          'canReviewApplications', 'canEditContent', 'addedBy', 'updatedAt'
+        ]) &&
+        isSuperAdmin();
+      allow delete: if isVerifiedUser() && isValidId(adminUid) && isSuperAdmin() && adminUid != request.auth.uid;
+    }
+
+    // Immutable admin activity audit logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(logId) && isValidAuditLog(incoming()) && isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Public organization content, hero banner, about, mission, programs, contact info, and footer configuration.",
+      "type": "object",
+      "properties": {
+        "orgName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "orgLocationTag": { "type": "string", "maxLength": 100 },
+        "orgTagline": { "type": "string", "maxLength": 300 },
+        "logoUrl": { "type": "string", "maxLength": 150000 },
+        "topAddress": { "type": "string", "maxLength": 300 },
+        "topPhone": { "type": "string", "maxLength": 60 },
+        "topExtraInfo": { "type": "string", "maxLength": 200 },
+        "heroKicker": { "type": "string", "maxLength": 200 },
+        "heroTitle": { "type": "string", "maxLength": 400 },
+        "heroSubtitle": { "type": "string", "maxLength": 1000 },
+        "heroImageUrl": { "type": "string", "maxLength": 150000 },
+        "donationUrl": { "type": "string", "maxLength": 500 },
+        "aboutIntroTitle": { "type": "string", "maxLength": 200 },
+        "aboutIntroText": { "type": "string", "maxLength": 5000 },
+        "aboutBackgroundTitle": { "type": "string", "maxLength": 200 },
+        "aboutBackgroundText": { "type": "string", "maxLength": 5000 },
+        "aboutImageUrl": { "type": "string", "maxLength": 150000 },
+        "missionTitle": { "type": "string", "maxLength": 150 },
+        "missionText": { "type": "string", "maxLength": 1000 },
+        "visionTitle": { "type": "string", "maxLength": 150 },
+        "visionText": { "type": "string", "maxLength": 1000 },
+        "programsTitle": { "type": "string", "maxLength": 200 },
+        "programs": { "type": "array", "description": "List of 7 core programs" },
+        "highlights": { "type": "array", "description": "List of organizational policy and feature highlights" },
+        "contactAddress": { "type": "string", "maxLength": 300 },
+        "contactPhone": { "type": "string", "maxLength": 60 },
+        "contactEmail": { "type": "string", "maxLength": 150 },
+        "contactWhatsapp": { "type": "string", "maxLength": 60 },
+        "contactStatement": { "type": "string", "maxLength": 1000 },
+        "footerAbout": { "type": "string", "maxLength": 1000 },
+        "footerCopyright": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["orgName", "heroTitle", "updatedAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Organizational division or council for grouping members.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sortOrder", "isActive", "createdAt", "updatedAt"]
+    },
+    "MemberPublic": {
+      "title": "MemberPublic",
+      "description": "Publicly visible member profile with explicit privacy-filtered contact fields.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "designation": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "departmentName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "responsibility": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 1500 },
+        "bloodGroup": { "type": "string", "maxLength": 20 },
+        "photoUrl": { "type": "string", "maxLength": 150000 },
+        "joinedDate": { "type": "string", "maxLength": 40 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "showPhone": { "type": "boolean" },
+        "showAddress": { "type": "boolean" },
+        "publicPhone": { "type": "string", "maxLength": 60 },
+        "publicAddress": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "designation",
+        "departmentId",
+        "departmentName",
+        "sortOrder",
+        "isActive",
+        "showPhone",
+        "showAddress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemberPrivatePii": {
+      "title": "MemberPrivatePii",
+      "description": "Restricted PII details for a member, accessible only to verified admins.",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 400 },
+        "dateOfBirth": { "type": "string", "maxLength": 40 },
+        "education": { "type": "string", "maxLength": 200 },
+        "profession": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["phone", "address", "updatedAt"]
+    },
+    "MemberApplication": {
+      "title": "MemberApplication",
+      "description": "Online membership application submitted by prospective members.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "dateOfBirth": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "education": { "type": "string", "maxLength": 200 },
+        "profession": { "type": "string", "maxLength": 200 },
+        "bloodGroup": { "type": "string", "maxLength": 20 },
+        "photoUrl": { "type": "string", "maxLength": 150000 },
+        "statement": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "consentAccepted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullName",
+        "phone",
+        "address",
+        "statement",
+        "consentAccepted",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Public contact form inquiry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["unread", "read", "replied"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "subject", "message", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin account with role-based permissions.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["super_admin", "editor"] },
+        "canManageMembers": { "type": "boolean" },
+        "canReviewApplications": { "type": "boolean" },
+        "canEditContent": { "type": "boolean" },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "canManageMembers", "canReviewApplications", "canEditContent", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative activity audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "targetType", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/site_content/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Singleton site content and organization settings document (docId: main)."
+    },
+    "/departments/{deptId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Member departments and councils managed by admins."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/MemberPublic" },
+      "description": "Publicly visible member directory records with privacy-controlled contact visibility."
+    },
+    "/members/{memberId}/private/{detailId}": {
+      "schema": { "$ref": "#/entities/MemberPrivatePii" },
+      "description": "Restricted member PII subcollection accessible solely to authenticated admins."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/MemberApplication" },
+      "description": "Pending and reviewed online membership applications."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Visitor messages submitted via the contact form."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin authorization records and granular permissions."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only activity logs of administrative actions."
+    }
+  }
+}

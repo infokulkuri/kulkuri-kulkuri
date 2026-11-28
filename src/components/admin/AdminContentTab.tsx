@@ -12,7 +12,7 @@ export const AdminContentTab: React.FC<AdminContentTabProps> = ({ siteContent })
   const [draft, setDraft] = useState<SiteContent>(siteContent);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
-  const [uploadingField, setUploadingField] = useState<'logoUrl' | 'heroImageUrl' | 'aboutImageUrl' | null>(null);
+  const [uploadingField, setUploadingField] = useState<'logoUrl' | 'heroImageUrl' | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export const AdminContentTab: React.FC<AdminContentTabProps> = ({ siteContent })
   }, [siteContent]);
 
   const handleImageUpload = async (
-    field: 'logoUrl' | 'heroImageUrl' | 'aboutImageUrl',
+    field: 'logoUrl' | 'heroImageUrl',
     file: File | undefined
   ) => {
     if (!file) return;

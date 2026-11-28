@@ -73,59 +73,51 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ siteContent }) => {
               </div>
             </div>
 
-            <div className="lg:col-span-5 space-y-6">
-              {/* Documentary Community Visual */}
-              <figure className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
-                {siteContent.aboutImageUrl ? (
-                  <img
-                    src={siteContent.aboutImageUrl}
-                    alt={`${siteContent.orgName} সামাজিক ও শিক্ষামূলক কার্যক্রম`}
-                    referrerPolicy="no-referrer"
-                    className="w-full aspect-[4/3] object-cover"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="w-full aspect-[4/3] bg-gradient-to-br from-emerald-900 to-emerald-700 flex items-center justify-center p-8 text-center text-white">
-                    <div>
-                      <Landmark className="w-10 h-10 mx-auto mb-3 text-amber-300" />
-                      <p className="font-display font-semibold text-lg">{siteContent.orgName}</p>
-                    </div>
-                  </div>
-                )}
-                <figcaption className="px-4 py-3 text-xs text-slate-600 bg-white border-t border-slate-200">
-                  সামাজিক সচেতনতা, নৈতিক শিক্ষা ও মানবকল্যাণমূলক কার্যক্রমে সম্মিলিত উদ্যোগ — {siteContent.orgLocationTag}
-                </figcaption>
-              </figure>
-
+            <div className="lg:col-span-5 lg:sticky lg:top-28 space-y-5">
               {/* Mission & Vision Cards */}
-              <div className="grid grid-cols-1 gap-4">
-                <div className="rounded-2xl p-6 bg-emerald-950 text-white shadow-sm">
-                  <div className="flex items-center gap-3 mb-2.5">
-                    <div className="w-9 h-9 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
-                      <Target className="w-5 h-5" />
-                    </div>
-                    <h3 className="font-display text-lg font-bold text-white">
-                      {siteContent.missionTitle}
-                    </h3>
+              <div className="rounded-2xl p-6 sm:p-7 bg-emerald-950 text-white shadow-sm">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                    <Target className="w-5 h-5" />
                   </div>
-                  <p className="text-emerald-100/95 text-base leading-relaxed">
-                    {siteContent.missionText}
-                  </p>
+                  <h3 className="font-display text-lg font-bold text-white">
+                    {siteContent.missionTitle}
+                  </h3>
                 </div>
+                <p className="text-emerald-100/95 text-base leading-relaxed">
+                  {siteContent.missionText}
+                </p>
+              </div>
 
-                <div className="rounded-2xl p-6 bg-emerald-50/70 border border-emerald-200/80">
-                  <div className="flex items-center gap-3 mb-2.5">
-                    <div className="w-9 h-9 rounded-lg bg-emerald-800 text-white flex items-center justify-center shrink-0">
-                      <Eye className="w-5 h-5" />
-                    </div>
-                    <h3 className="font-display text-lg font-bold text-slate-900">
-                      {siteContent.visionTitle}
-                    </h3>
+              <div className="rounded-2xl p-6 sm:p-7 bg-emerald-50/70 border border-emerald-200/80">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0">
+                    <Eye className="w-5 h-5" />
                   </div>
-                  <p className="text-slate-700 text-base leading-relaxed">
-                    {siteContent.visionText}
-                  </p>
+                  <h3 className="font-display text-lg font-bold text-slate-900">
+                    {siteContent.visionTitle}
+                  </h3>
                 </div>
+                <p className="text-slate-700 text-base leading-relaxed">
+                  {siteContent.visionText}
+                </p>
+              </div>
+
+              <div className="rounded-2xl p-6 bg-slate-50 border border-slate-200/90">
+                <div className="flex items-center gap-3 mb-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                    <Landmark className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="font-display text-sm font-bold text-slate-900">
+                      {siteContent.orgName}
+                    </p>
+                    <p className="text-xs text-slate-500">{siteContent.topAddress}</p>
+                  </div>
+                </div>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  সামাজিক সচেতনতা, নৈতিক শিক্ষা ও মানবকল্যাণমূলক কার্যক্রমে সম্মিলিত উদ্যোগ — {siteContent.orgLocationTag}।
+                </p>
               </div>
             </div>
           </div>

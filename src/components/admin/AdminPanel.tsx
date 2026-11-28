@@ -1,17 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { signInWithPopup, signOut, User as FirebaseUser } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  User as FirebaseUser,
+} from 'firebase/auth';
 import {
   Activity,
   Check,
   DatabaseBackup,
   Download,
+  Eye,
+  EyeOff,
   FileText,
   History,
+  KeyRound,
   LayoutDashboard,
   Loader2,
   LogIn,
   LogOut,
   Mail,
+  RefreshCw,
   Shield,
   ShieldAlert,
   Trash2,
@@ -48,7 +60,11 @@ import {
   MemberPublic,
   SiteContent,
 } from '../../types/organization';
-import { normalizePhoneForTel, toBengaliDigits } from '../../utils/memberLogic';
+import {
+  formatFirebaseAuthError,
+  normalizePhoneForTel,
+  toBengaliDigits,
+} from '../../utils/memberLogic';
 import { AdminApplicationsTab } from './AdminApplicationsTab';
 import { AdminContentTab } from './AdminContentTab';
 import { AdminMembersTab } from './AdminMembersTab';
@@ -60,6 +76,7 @@ interface AdminPanelProps {
   adminChecking: boolean;
   siteContent: SiteContent;
   onBackToSite: () => void;
+  onRecheckAuth: () => Promise<void>;
 }
 
 type AdminTabId =
@@ -78,10 +95,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   adminChecking,
   siteContent,
   onBackToSite,
+  onRecheckAuth,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [sendingVerification, setSendingVerification] = useState(false);
 
   // Admin live data
   const [allMembers, setAllMembers] = useState<MemberPublic[]>([]);
@@ -127,17 +151,88 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     };
   }, [currentAdmin]);
 
+  const currentHostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  const handleEmailPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = loginEmail.trim();
+    if (!cleanEmail) {
+      setAuthError('অনুগ্রহ করে আপনার অ্যাডমিন ইমেইল লিখুন।');
+      return;
+    }
+    if (loginPassword.length < 6) {
+      setAuthError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      return;
+    }
+
+    setSigningIn(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      if (authMode === 'signup') {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, loginPassword);
+        if (!cred.user.emailVerified) {
+          await sendEmailVerification(cred.user);
+          setAuthNotice(
+            'অ্যাকাউন্ট তৈরি হয়েছে এবং আপনার ইমেইলে একটি ভেরিফিকেশন লিংক পাঠানো হয়েছে। অনুগ্রহ করে ইনবক্স থেকে লিংকটি যাচাই করুন।'
+          );
+        }
+      } else {
+        await signInWithEmailAndPassword(auth, cleanEmail, loginPassword);
+      }
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err, currentHostname));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    const cleanEmail = loginEmail.trim();
+    if (!cleanEmail) {
+      setAuthError('পাসওয়ার্ড সেট বা রিসেট করতে প্রথমে উপরের ঘরে আপনার ইমেইল লিখুন।');
+      return;
+    }
+    setSigningIn(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      setAuthNotice(
+        `${cleanEmail} ঠিকানায় পাসওয়ার্ড সেট/রিসেট করার ইমেইল পাঠানো হয়েছে। ইমেইলের লিংকে ক্লিক করে পাসওয়ার্ড সেট করুন (ইনবক্স না পেলে Spam ফোল্ডার দেখুন)।`
+      );
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err, currentHostname));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!firebaseUser) return;
+    setSendingVerification(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      await sendEmailVerification(firebaseUser);
+      setAuthNotice(
+        `${firebaseUser.email} ঠিকানায় নতুন ভেরিফিকেশন লিংক পাঠানো হয়েছে। লিংকে ক্লিক করার পর নিচের "যাচাই সম্পন্ন হয়েছে — প্রবেশ করুন" বাটনে ক্লিক করুন।`
+      );
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err, currentHostname));
+    } finally {
+      setSendingVerification(false);
+    }
+  };
+
   const handleGoogleLogin = async () => {
     setSigningIn(true);
     setAuthError('');
+    setAuthNotice('');
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setAuthError(
-        err instanceof Error && err.message.includes('popup')
-          ? 'সাইন-ইন পপআপটি ব্লক হয়েছে বা বাতিল করা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
-          : 'লগইন সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
-      );
+      setAuthError(formatFirebaseAuthError(err, currentHostname));
     } finally {
       setSigningIn(false);
     }
@@ -227,44 +322,215 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Unauthenticated Login Gate
   if (!firebaseUser) {
     return (
-      <div className="min-h-[75vh] flex items-center justify-center p-4 bg-slate-50">
-        <div className="max-w-md w-full rounded-2xl bg-white border border-slate-200 p-8 shadow-sm text-center space-y-5">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-900 flex items-center justify-center">
-            <Shield className="w-7 h-7" />
-          </div>
-          <div>
+      <div className="min-h-[75vh] flex items-center justify-center p-4 py-10 bg-slate-50">
+        <div className="max-w-md w-full rounded-2xl bg-white border border-slate-200 p-7 sm:p-8 shadow-sm space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-900 flex items-center justify-center">
+              <Shield className="w-7 h-7" />
+            </div>
             <h1 className="font-display text-2xl font-bold text-slate-900">
               অ্যাডমিন প্যানেল লগইন
             </h1>
-            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              সদস্য ব্যবস্থাপনা, আবেদন যাচাই এবং ওয়েবসাইটের কনটেন্ট পরিবর্তনের জন্য আপনার অনুমোদিত
-              Google অ্যাকাউন্ট দিয়ে সাইন-ইন করুন।
+            <p className="text-sm text-slate-600 leading-relaxed">
+              সদস্য ব্যবস্থাপনা, আবেদন যাচাই এবং ওয়েবসাইটের কনটেন্ট পরিবর্তনের জন্য আপনার অ্যাডমিন
+              ইমেইল ও পাসওয়ার্ড অথবা Google অ্যাকাউন্ট দিয়ে সাইন-ইন করুন।
             </p>
           </div>
+
+          {authError && (
+            <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 leading-relaxed">
+              {authError}
+            </div>
+          )}
+
+          {authNotice && (
+            <div role="status" className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+              {authNotice}
+            </div>
+          )}
+
+          {/* Email & Password Form */}
+          <form onSubmit={handleEmailPasswordSubmit} className="space-y-4 text-left">
+            <div>
+              <label htmlFor="admin-login-email" className="block text-xs font-semibold text-slate-800 mb-1.5">
+                অ্যাডমিন ইমেইল *
+              </label>
+              <input
+                id="admin-login-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="info.kulkuri@gmail.com"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="admin-login-password" className="block text-xs font-semibold text-slate-800">
+                  গোপন পাসওয়ার্ড *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handlePasswordReset()}
+                  disabled={signingIn}
+                  className="text-xs font-medium text-emerald-800 hover:underline disabled:opacity-60"
+                >
+                  পাসওয়ার্ড সেট / ভুলে গেছেন?
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  id="admin-login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="আপনার গোপন পাসওয়ার্ড লিখুন"
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                  className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-500 hover:text-slate-800"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white font-semibold text-sm transition-colors"
+            >
+              {signingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+              <span>
+                {signingIn
+                  ? 'যাচাই হচ্ছে...'
+                  : authMode === 'signup'
+                    ? 'পাসওয়ার্ড দিয়ে অ্যাকাউন্ট তৈরি করুন'
+                    : 'ইমেইল ও পাসওয়ার্ড দিয়ে লগইন'}
+              </span>
+            </button>
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode((prev) => (prev === 'login' ? 'signup' : 'login'));
+                  setAuthError('');
+                  setAuthNotice('');
+                }}
+                className="text-xs font-medium text-emerald-800 hover:underline"
+              >
+                {authMode === 'login'
+                  ? 'প্রথমবার পাসওয়ার্ড ব্যবহার করছেন? নতুন পাসওয়ার্ড অ্যাকাউন্ট তৈরি করুন'
+                  : 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন ফর্মে ফিরে যান'}
+              </button>
+            </div>
+          </form>
+
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="shrink mx-3 text-xs font-medium text-slate-400">অথবা</span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={signingIn}
+            className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 font-semibold text-sm transition-colors"
+          >
+            {signingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4 text-emerald-800" />}
+            <span>Google দিয়ে সাইন-ইন করুন</span>
+          </button>
+
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={onBackToSite}
+              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+            >
+              ওয়েবসাইটের হোম পেজে ফিরে যান
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Signed in with Email/Password, but email not yet verified (required by Firestore security rules)
+  if (!firebaseUser.emailVerified) {
+    return (
+      <div className="min-h-[75vh] flex items-center justify-center p-4 bg-slate-50">
+        <div className="max-w-md w-full rounded-2xl bg-white border border-amber-200 p-8 shadow-sm text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
+            <Mail className="w-7 h-7" />
+          </div>
+          <h1 className="font-display text-xl font-bold text-slate-900">
+            ইমেইল ভেরিফিকেশন প্রয়োজন
+          </h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            আপনার অ্যাকাউন্ট (<strong>{firebaseUser.email}</strong>)-এ লগইন হয়েছে, তবে নিরাপত্তার জন্য
+            প্রথমবার ইমেইল যাচাই (Verify) করা আবশ্যক। আপনার Gmail ইনবক্সে পাঠানো ভেরিফিকেশন লিংকে
+            ক্লিক করে নিচের বাটনে চাপুন।
+          </p>
 
           {authError && (
             <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
               {authError}
             </div>
           )}
+          {authNotice && (
+            <div role="status" className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+              {authNotice}
+            </div>
+          )}
 
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={signingIn}
-            className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white font-semibold text-sm transition-colors"
-          >
-            {signingIn ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
-            <span>{signingIn ? 'লগইন হচ্ছে...' : 'Google দিয়ে সাইন-ইন করুন'}</span>
-          </button>
+          <div className="space-y-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => void onRecheckAuth()}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>ভেরিফাই সম্পন্ন হয়েছে — প্রবেশ করুন</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onBackToSite}
-            className="text-xs font-medium text-slate-500 hover:text-slate-800"
-          >
-            ওয়েবসাইটের হোম পেজে ফিরে যান
-          </button>
+            <button
+              type="button"
+              disabled={sendingVerification}
+              onClick={() => void handleResendVerification()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold disabled:opacity-60"
+            >
+              <Mail className="w-4 h-4 text-emerald-800" />
+              <span>{sendingVerification ? 'পাঠানো হচ্ছে...' : 'ভেরিফিকেশন লিংক পুনরায় পাঠান'}</span>
+            </button>
+
+            <div className="flex flex-wrap justify-center gap-4 pt-2">
+              <button
+                type="button"
+                onClick={() => void signOut(auth)}
+                className="text-xs font-semibold text-rose-700 hover:underline"
+              >
+                লগআউট করুন
+              </button>
+              <button
+                type="button"
+                onClick={onBackToSite}
+                className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              >
+                ওয়েবসাইটে ফিরুন
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );

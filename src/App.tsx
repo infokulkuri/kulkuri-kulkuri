@@ -35,6 +35,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
   const [adminChecking, setAdminChecking] = useState(false);
+  const [, setAuthRefreshTick] = useState(0);
 
   useEffect(() => {
     const unsubSite = subscribeSiteContent(
@@ -98,6 +99,24 @@ export default function App() {
     return () => unsubAuth();
   }, []);
 
+  const handleRecheckAuth = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    setAdminChecking(true);
+    try {
+      await user.reload();
+      await user.getIdToken(true);
+      setFirebaseUser(auth.currentUser);
+      setAuthRefreshTick((t) => t + 1);
+      const adminRecord = await resolveCurrentAdminAccess();
+      setCurrentAdmin(adminRecord);
+    } catch {
+      setCurrentAdmin(null);
+    } finally {
+      setAdminChecking(false);
+    }
+  }, []);
+
   const selectedMember = useMemo(
     () => (selectedMemberId ? members.find((m) => m.id === selectedMemberId && m.isActive) ?? null : null),
     [members, selectedMemberId]
@@ -153,6 +172,7 @@ export default function App() {
               adminChecking={adminChecking}
               siteContent={siteContent}
               onBackToSite={() => setActiveView('public')}
+              onRecheckAuth={handleRecheckAuth}
             />
           </main>
         ) : (

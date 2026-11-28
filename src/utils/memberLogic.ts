@@ -342,3 +342,48 @@ export function applicationToMemberInput(
     notes: app.adminNote || '',
   };
 }
+
+export function formatFirebaseAuthError(error: unknown, hostname = ''): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const combined = `${code} ${message}`.toLowerCase();
+
+  if (combined.includes('auth/unauthorized-domain')) {
+    const domainLabel = hostname ? ` (${hostname})` : '';
+    return `এই ডোমেইনটি${domainLabel} Firebase Authentication-এর Authorized Domains-এ যুক্ত নেই। অনুগ্রহ করে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন অথবা Firebase Console-এ ডোমেইনটি যুক্ত করুন।`;
+  }
+  if (combined.includes('auth/operation-not-allowed')) {
+    return 'Firebase Console-এ Email/Password লগইন পদ্ধতি এখনো চালু (Enable) করা হয়নি। Authentication > Sign-in method থেকে Email/Password চালু করুন।';
+  }
+  if (
+    combined.includes('auth/invalid-credential') ||
+    combined.includes('auth/wrong-password') ||
+    combined.includes('auth/user-not-found')
+  ) {
+    return 'ইমেইল বা পাসওয়ার্ড সঠিক নয়, অথবা এই ইমেইলে এখনো পাসওয়ার্ড সেট করা হয়নি। প্রথমবার হলে নিচ থেকে "নতুন পাসওয়ার্ড সেট / অ্যাকাউন্ট তৈরি" ব্যবহার করুন।';
+  }
+  if (combined.includes('auth/email-already-in-use')) {
+    return 'এই ইমেইলটি আগে থেকেই নিবন্ধিত রয়েছে। "পাসওয়ার্ড সেট / ভুলে গেছেন?" বাটনে ক্লিক করে ইমেইলের মাধ্যমে পাসওয়ার্ড সেট করুন অথবা লগইন করুন।';
+  }
+  if (combined.includes('auth/weak-password')) {
+    return 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।';
+  }
+  if (combined.includes('auth/invalid-email')) {
+    return 'অনুগ্রহ করে একটি সঠিক ইমেইল ঠিকানা লিখুন।';
+  }
+  if (combined.includes('auth/too-many-requests')) {
+    return 'অতিরিক্ত বার চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।';
+  }
+  if (
+    combined.includes('auth/popup-closed-by-user') ||
+    combined.includes('auth/popup-blocked') ||
+    combined.includes('auth/cancelled-popup-request') ||
+    combined.includes('popup')
+  ) {
+    return 'Google সাইন-ইন পপআপটি ব্লক হয়েছে বা বন্ধ করা হয়েছে। অনুগ্রহ করে ইমেইল ও পাসওয়ার্ড ব্যবহার করুন অথবা পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।';
+  }
+  return 'লগইন সম্পন্ন করা যায়নি। অনুগ্রহ করে তথ্য যাচাই করে আবার চেষ্টা করুন।';
+}

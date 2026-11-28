@@ -8,6 +8,7 @@ import {
   extractMemberIdFromSearch,
   extractUniqueDesignations,
   filterAndSortMembers,
+  formatFirebaseAuthError,
   formatMemberCardNumber,
   isSafeHttpUrl,
   isValidSafeId,
@@ -253,5 +254,20 @@ test('smart ID card number formatting, QR share URL, and search param parsing wo
   assert.equal(extractMemberIdFromSearch('?member=mbr_abc123'), 'mbr_abc123');
   assert.equal(extractMemberIdFromSearch('?member=bad/id<script>'), null);
   assert.equal(extractMemberIdFromSearch(''), null);
+});
+
+test('formatFirebaseAuthError maps common Firebase Auth errors to helpful Bengali messages', () => {
+  const unauthDomain = formatFirebaseAuthError({ code: 'auth/unauthorized-domain' }, 'example.vercel.app');
+  assert.ok(unauthDomain.includes('example.vercel.app'));
+  assert.ok(unauthDomain.includes('Authorized Domains'));
+
+  const opNotAllowed = formatFirebaseAuthError({ code: 'auth/operation-not-allowed' });
+  assert.ok(opNotAllowed.includes('Email/Password'));
+
+  const invalidCred = formatFirebaseAuthError({ code: 'auth/invalid-credential' });
+  assert.ok(invalidCred.includes('পাসওয়ার্ড'));
+
+  const emailInUse = formatFirebaseAuthError({ code: 'auth/email-already-in-use' });
+  assert.ok(emailInUse.includes('আগে থেকেই নিবন্ধিত'));
 });
 

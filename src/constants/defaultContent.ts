@@ -109,6 +109,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   footerCopyright: '© ২০২৬ আদর্শ সমাজ বাস্তবায়ন পরিষদ — কুলকুড়ি। সর্বস্বত্ব সংরক্ষিত।',
   facebookUrl: '',
   youtubeUrl: '',
+  presidentSignatureName: '',
 };
 
 export const EXAMPLE_DEPARTMENTS: Omit<Department, 'createdAt' | 'updatedAt'>[] = [

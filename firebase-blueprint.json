@@ -38,6 +38,7 @@
         "footerCopyright": { "type": "string", "maxLength": 300 },
         "facebookUrl": { "type": "string", "maxLength": 500 },
         "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "presidentSignatureName": { "type": "string", "maxLength": 150 },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "maxLength": 128 }
       },

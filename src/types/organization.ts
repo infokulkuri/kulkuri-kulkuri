@@ -39,6 +39,7 @@ export interface SiteContent {
   footerCopyright: string;
   facebookUrl: string;
   youtubeUrl: string;
+  presidentSignatureName: string;
   updatedAt?: unknown;
   updatedBy?: string;
 }

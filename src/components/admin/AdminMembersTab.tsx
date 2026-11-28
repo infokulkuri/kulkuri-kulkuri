@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  CheckCircle2,
   Edit3,
   Eye,
   EyeOff,
   FolderPlus,
   ImagePlus,
   Loader2,
+  PenLine,
   Plus,
   Power,
+  Save,
   Trash2,
   User,
   X,
@@ -20,15 +23,18 @@ import {
   publishMemberContactVisibility,
   saveDepartment,
   saveMember,
+  savePresidentSignatureName,
   toggleMemberActive,
 } from '../../services/firestoreService';
-import { Department, MemberPublic } from '../../types/organization';
+import { Department, MemberPublic, SiteContent } from '../../types/organization';
 import { uploadOptimizedImage } from '../../utils/imageOptimizer';
 import { generateSafeId, MemberEditorInput, toBengaliDigits } from '../../utils/memberLogic';
 
 interface AdminMembersTabProps {
   members: MemberPublic[];
   departments: Department[];
+  siteContent: SiteContent;
+  canEditContent: boolean;
 }
 
 const EMPTY_MEMBER_INPUT = (departments: Department[]): MemberEditorInput => ({
@@ -53,8 +59,22 @@ const EMPTY_MEMBER_INPUT = (departments: Department[]): MemberEditorInput => ({
   notes: '',
 });
 
-export const AdminMembersTab: React.FC<AdminMembersTabProps> = ({ members, departments }) => {
+export const AdminMembersTab: React.FC<AdminMembersTabProps> = ({
+  members,
+  departments,
+  siteContent,
+  canEditContent,
+}) => {
   const [subTab, setSubTab] = useState<'members' | 'departments'>('members');
+  const [signatureInput, setSignatureInput] = useState(siteContent.presidentSignatureName || '');
+  const [savingSignature, setSavingSignature] = useState(false);
+  const [signatureSaved, setSignatureSaved] = useState(false);
+  const [signatureError, setSignatureError] = useState('');
+
+  useEffect(() => {
+    setSignatureInput(siteContent.presidentSignatureName || '');
+  }, [siteContent.presidentSignatureName]);
+
   const [editingMember, setEditingMember] = useState<MemberPublic | null>(null);
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [memberForm, setMemberForm] = useState<MemberEditorInput>(() =>
@@ -195,6 +215,23 @@ export const AdminMembersTab: React.FC<AdminMembersTabProps> = ({ members, depar
     }
   };
 
+  const handleSavePresidentSignature = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEditContent) return;
+    setSavingSignature(true);
+    setSignatureSaved(false);
+    setSignatureError('');
+    try {
+      await savePresidentSignatureName(siteContent, signatureInput);
+      setSignatureSaved(true);
+      setTimeout(() => setSignatureSaved(false), 3000);
+    } catch (err) {
+      setSignatureError(err instanceof Error ? err.message : 'সভাপতির স্বাক্ষর সংরক্ষণ করা যায়নি।');
+    } finally {
+      setSavingSignature(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -250,6 +287,48 @@ export const AdminMembersTab: React.FC<AdminMembersTabProps> = ({ members, depar
           </button>
         )}
       </div>
+
+      {subTab === 'members' && canEditContent && (
+        <form
+          onSubmit={handleSavePresidentSignature}
+          className="rounded-2xl bg-white border border-emerald-200/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4 shadow-xs"
+        >
+          <div className="flex-1 min-w-[220px]">
+            <label
+              htmlFor="president-signature-quick"
+              className="flex items-center gap-1.5 text-sm font-bold text-slate-900 mb-1"
+            >
+              <PenLine className="w-4 h-4 text-emerald-800" />
+              <span>স্মার্ট আইডি কার্ডে সভাপতির স্বাক্ষরের নাম</span>
+            </label>
+            <input
+              id="president-signature-quick"
+              type="text"
+              value={signatureInput}
+              onChange={(e) => setSignatureInput(e.target.value)}
+              placeholder="যেমন: মোঃ সাব্বির (বর্তমান সভাপতির নাম লিখুন)"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+            {signatureError && <p className="text-xs text-rose-700 mt-1">{signatureError}</p>}
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {signatureSaved && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                সংরক্ষিত
+              </span>
+            )}
+            <button
+              type="submit"
+              disabled={savingSignature}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white text-xs font-semibold whitespace-nowrap"
+            >
+              {savingSignature ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              <span>স্বাক্ষর সংরক্ষণ করুন</span>
+            </button>
+          </div>
+        </form>
+      )}
 
       {subTab === 'members' ? (
         members.length === 0 ? (
@@ -831,8 +910,12 @@ export const AdminMembersTab: React.FC<AdminMembersTabProps> = ({ members, depar
                 type="button"
                 onClick={async () => {
                   const target = confirmDeleteMember;
-                  setConfirmDeleteMember(null);
-                  await deleteMember(target);
+                  try {
+                    await deleteMember(target);
+                    setConfirmDeleteMember(null);
+                  } catch {
+                    setConfirmDeleteMember(null);
+                  }
                 }}
                 className="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold"
               >

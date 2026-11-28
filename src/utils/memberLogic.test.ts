@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applicationToMemberInput,
+  buildMemberCardShareUrl,
   buildMemberPrivacyPayloads,
   extractAvailableBloodGroups,
+  extractMemberIdFromSearch,
   extractUniqueDesignations,
   filterAndSortMembers,
+  formatMemberCardNumber,
   isSafeHttpUrl,
   isValidSafeId,
   toBengaliDigits,
@@ -240,3 +243,15 @@ test('applicationToMemberInput defaults phone/address visibility to shown', () =
   assert.equal(memberInput.showAddress, true);
   assert.equal(memberInput.phone, '01811112222');
 });
+
+test('smart ID card number formatting, QR share URL, and search param parsing work cleanly', () => {
+  assert.equal(formatMemberCardNumber('mbr_m9x2_abc123', '2026-11-28'), 'ASBP-26-ABC123');
+  assert.equal(
+    buildMemberCardShareUrl('https://kulkuri.example.org/', 'mbr_abc123'),
+    'https://kulkuri.example.org/?member=mbr_abc123'
+  );
+  assert.equal(extractMemberIdFromSearch('?member=mbr_abc123'), 'mbr_abc123');
+  assert.equal(extractMemberIdFromSearch('?member=bad/id<script>'), null);
+  assert.equal(extractMemberIdFromSearch(''), null);
+});
+

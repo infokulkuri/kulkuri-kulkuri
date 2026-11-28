@@ -413,6 +413,7 @@ export async function saveSiteContent(content: SiteContent): Promise<void> {
       footerCopyright: clampString(content.footerCopyright, 300),
       facebookUrl: clampString(content.facebookUrl, 500),
       youtubeUrl: clampString(content.youtubeUrl, 500),
+      presidentSignatureName: clampString(content.presidentSignatureName, 150),
       updatedAt: serverTimestamp(),
       updatedBy: auth.currentUser?.uid || '',
     };
@@ -422,6 +423,16 @@ export async function saveSiteContent(content: SiteContent): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+export async function savePresidentSignatureName(
+  currentSiteContent: SiteContent,
+  presidentSignatureName: string
+): Promise<void> {
+  return saveSiteContent({
+    ...currentSiteContent,
+    presidentSignatureName: clampString(presidentSignatureName, 150),
+  });
 }
 
 export async function saveDepartment(

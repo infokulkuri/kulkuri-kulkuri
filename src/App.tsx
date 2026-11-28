@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { AdminPanel } from './components/admin/AdminPanel';
 import { AboutSection } from './components/AboutSection';
@@ -9,6 +9,7 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroBanner } from './components/HeroBanner';
 import { MembersSection } from './components/MembersSection';
+import { SmartIdCardModal } from './components/SmartIdCardModal';
 import { DEFAULT_SITE_CONTENT, EXAMPLE_DEPARTMENTS } from './constants/defaultContent';
 import { auth } from './firebase';
 import {
@@ -18,6 +19,7 @@ import {
   subscribeSiteContent,
 } from './services/firestoreService';
 import { ActiveView, AdminUser, Department, MemberPublic, SiteContent } from './types/organization';
+import { extractMemberIdFromSearch } from './utils/memberLogic';
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('public');
@@ -25,6 +27,9 @@ export default function App() {
   const [departments, setDepartments] = useState<Department[]>(EXAMPLE_DEPARTMENTS);
   const [members, setMembers] = useState<MemberPublic[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? extractMemberIdFromSearch(window.location.search) : null
+  );
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -61,6 +66,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handlePopState = () => {
+      setSelectedMemberId(extractMemberIdFromSearch(window.location.search));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       setAuthLoading(false);
@@ -83,6 +96,31 @@ export default function App() {
     });
 
     return () => unsubAuth();
+  }, []);
+
+  const selectedMember = useMemo(
+    () => (selectedMemberId ? members.find((m) => m.id === selectedMemberId && m.isActive) ?? null : null),
+    [members, selectedMemberId]
+  );
+
+  const handleOpenMemberCard = useCallback((member: MemberPublic) => {
+    setSelectedMemberId(member.id);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('member', member.id);
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, []);
+
+  const handleCloseMemberCard = useCallback(() => {
+    setSelectedMemberId(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('member')) {
+        url.searchParams.delete('member');
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    }
   }, []);
 
   const scrollToSection = (sectionId: string) => {
@@ -128,7 +166,9 @@ export default function App() {
             <MembersSection
               members={members}
               departments={departments}
+              siteContent={siteContent}
               loading={membersLoading}
+              onSelectMember={handleOpenMemberCard}
               onApplyClick={() => scrollToSection('apply')}
               onAdminClick={() => {
                 setActiveView('admin');
@@ -139,6 +179,14 @@ export default function App() {
             <ContactSection siteContent={siteContent} />
           </main>
         )}
+
+        <SmartIdCardModal
+          memberId={activeView === 'public' ? selectedMemberId : null}
+          member={selectedMember}
+          loading={membersLoading}
+          siteContent={siteContent}
+          onClose={handleCloseMemberCard}
+        />
 
         <Footer
           siteContent={siteContent}

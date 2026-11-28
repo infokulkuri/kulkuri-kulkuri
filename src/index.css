@@ -25,3 +25,22 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #smart-id-card-print-area,
+  #smart-id-card-print-area * {
+    visibility: visible !important;
+  }
+  #smart-id-card-print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto !important;
+    width: fit-content !important;
+    height: fit-content !important;
+    box-shadow: none !important;
+  }
+}
+

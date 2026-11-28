@@ -466,7 +466,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         )}
 
         {activeTab === 'members' && currentAdmin.canManageMembers && (
-          <AdminMembersTab members={allMembers} departments={allDepartments} />
+          <AdminMembersTab
+            members={allMembers}
+            departments={allDepartments}
+            siteContent={siteContent}
+            canEditContent={currentAdmin.canEditContent}
+          />
         )}
 
         {activeTab === 'applications' && currentAdmin.canReviewApplications && (

@@ -82,7 +82,7 @@ service cloud.firestore {
           'programsTitle', 'programs', 'highlights',
           'contactAddress', 'contactPhone', 'contactEmail', 'contactWhatsapp', 'contactStatement',
           'footerAbout', 'footerCopyright', 'facebookUrl', 'youtubeUrl',
-          'updatedAt', 'updatedBy'
+          'presidentSignatureName', 'updatedAt', 'updatedBy'
         ]) &&
         data.orgName is string && data.orgName.size() >= 1 && data.orgName.size() <= 200 &&
         (!('orgLocationTag' in data) || (data.orgLocationTag is string && data.orgLocationTag.size() <= 100)) &&
@@ -117,6 +117,7 @@ service cloud.firestore {
         (!('footerCopyright' in data) || (data.footerCopyright is string && data.footerCopyright.size() <= 300)) &&
         (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 500)) &&
         (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 500)) &&
+        (!('presidentSignatureName' in data) || (data.presidentSignatureName is string && data.presidentSignatureName.size() <= 150)) &&
         (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
         data.updatedAt == request.time;
     }
@@ -296,7 +297,7 @@ service cloud.firestore {
           'programsTitle', 'programs', 'highlights',
           'contactAddress', 'contactPhone', 'contactEmail', 'contactWhatsapp', 'contactStatement',
           'footerAbout', 'footerCopyright', 'facebookUrl', 'youtubeUrl',
-          'updatedAt', 'updatedBy'
+          'presidentSignatureName', 'updatedAt', 'updatedBy'
         ]);
       allow delete: if false;
     }

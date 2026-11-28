@@ -47,6 +47,30 @@ export function normalizeWhatsappLink(phone: string): string {
   return `https://wa.me/${digits}`;
 }
 
+export function formatMemberCardNumber(memberId: string, joinedDate?: string): string {
+  const yearMatch = (joinedDate || '').match(/(\d{4})/);
+  const yearPart = yearMatch ? yearMatch[1].slice(-2) : '26';
+  const cleanId = (memberId || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const suffix = cleanId.length >= 6 ? cleanId.slice(-6) : cleanId.padStart(6, '0');
+  return `ASBP-${yearPart}-${suffix}`;
+}
+
+export function buildMemberCardShareUrl(origin: string, memberId: string): string {
+  const cleanOrigin = (origin || '').replace(/\/+$/, '');
+  return `${cleanOrigin}/?member=${encodeURIComponent(memberId)}`;
+}
+
+export function extractMemberIdFromSearch(search: string): string | null {
+  if (!search) return null;
+  try {
+    const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
+    const candidate = params.get('member')?.trim() || '';
+    return isValidSafeId(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
 export type MemberSortOption = 'sortOrder' | 'nameAsc' | 'joinedDesc';
 
 export interface MemberFilterOptions {

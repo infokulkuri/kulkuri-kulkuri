@@ -131,7 +131,22 @@ export const AdminContentTab: React.FC<AdminContentTabProps> = ({ siteContent })
               className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
             />
           </div>
-          <div className="sm:col-span-2">
+          <div>
+            <label className="block font-semibold text-slate-800 mb-1">
+              আইডি কার্ডে সভাপতির স্বাক্ষরের নাম
+            </label>
+            <input
+              type="text"
+              value={draft.presidentSignatureName || ''}
+              onChange={(e) => setDraft({ ...draft, presidentSignatureName: e.target.value })}
+              placeholder="বর্তমান সভাপতির নাম লিখুন (যেমন: মোঃ সাব্বির)"
+              className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              এখানে লেখা নামটি প্রতিটি সদস্যের স্মার্ট আইডি কার্ডে সভাপতির স্বাক্ষর হিসেবে প্রদর্শিত হবে।
+            </p>
+          </div>
+          <div>
             <label className="block font-semibold text-slate-800 mb-1">হেডার অতিরিক্ত তথ্য / স্লোগান</label>
             <input
               type="text"
